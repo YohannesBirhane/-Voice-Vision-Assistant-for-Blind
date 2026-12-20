@@ -1,5 +1,5 @@
 """
-Communication tools for Ally Vision Assistant
+Communication tools for Blen Vision Assistant
 
 This tool integrates with Google People and Gmail APIs to manage contacts
 and emails, allowing users to find contacts, read emails, and send messages.

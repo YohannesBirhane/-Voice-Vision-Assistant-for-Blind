@@ -1,5 +1,5 @@
 """
-Ally Vision Assistant package.
+Blen Vision Assistant package.
 
 Initializes environment variables from .env file at import time.
 """

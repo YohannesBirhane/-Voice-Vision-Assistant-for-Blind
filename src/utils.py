@@ -1,5 +1,5 @@
 """
-Utility functions for Ally Vision Assistant
+Utility functions for Blen Vision Assistant
 
 This module provides common utility functions used across tools,
 especially for authentication and date/time operations.

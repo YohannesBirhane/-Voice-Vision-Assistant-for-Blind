@@ -12,7 +12,7 @@ from livekit.api import AccessToken, VideoGrants
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
-logger = logging.getLogger("ally-ui-server")
+logger = logging.getLogger("blen-ui-server")
 
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_PATH = BASE_DIR / "index.html"
@@ -35,13 +35,13 @@ async def token_handler(request: web.Request) -> web.Response:
             status=500,
         )
 
-    room_name = request.query.get("room") or f"ally-{uuid.uuid4().hex[:8]}"
+    room_name = request.query.get("room") or f"blen-{uuid.uuid4().hex[:8]}"
     identity = request.query.get("identity") or f"user-{uuid.uuid4().hex[:6]}"
 
     token = (
         AccessToken(api_key, api_secret)
         .with_identity(identity)
-        .with_name("Ally User")
+        .with_name("Blen User")
         .with_grants(VideoGrants(room_join=True, room=room_name))
         .to_jwt()
     )

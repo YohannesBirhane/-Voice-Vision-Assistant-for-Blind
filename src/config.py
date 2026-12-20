@@ -35,7 +35,7 @@ CONFIG = {
     "TAVUS_API_KEY": os.environ.get("TAVUS_API_KEY", ""),
     "TAVUS_REPLICA_ID": os.environ.get("TAVUS_REPLICA_ID", ""),
     "TAVUS_PERSONA_ID": os.environ.get("TAVUS_PERSONA_ID", ""),
-    "TAVUS_AVATAR_NAME": os.environ.get("TAVUS_AVATAR_NAME", "ally-vision-avatar"),
+    "TAVUS_AVATAR_NAME": os.environ.get("TAVUS_AVATAR_NAME", "blen-vision-avatar"),
 
     # Common configuration
     "MAX_TOKENS": 500,

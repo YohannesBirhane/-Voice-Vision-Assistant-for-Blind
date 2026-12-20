@@ -30,7 +30,7 @@
 
 ## Overview
 
-**Ally** is a real-time, voice-first AI assistant designed for blind and visually impaired users. It connects a user's microphone and camera over LiveKit WebRTC to a Python AI agent that can:
+**Blen (ብሌን)** is a real-time, voice-first AI assistant designed for blind and visually impaired users. It connects a user's microphone and camera over LiveKit WebRTC to a Python AI agent that can:
 
 * **Listen and speak bilingually** in **Amharic (`am-ET`)** and **English (`en-US`)**
 * **See through the camera** and describe surroundings, objects, text, or people concisely for blind users
@@ -47,7 +47,7 @@ flowchart LR
     User -->|"GET /api/token"| Server["server.py (aiohttp + JWT)"]
     LK <-->|"Worker Audio/Video + Data"| Agent["app.py -> src/main.py"]
     Agent -->|"Speech Audio"| VAD["Silero VAD + GeminiBilingualSTT"]
-    VAD -->|"Amharic / English Text"| LLM["AllyVisionAgent (Gemini)"]
+    VAD -->|"Amharic / English Text"| LLM["BlenVisionAgent (Gemini)"]
     LLM -->|"Camera Query"| Vision["VisualProcessor.capture_frame -> Gemini Vision"]
     LLM -->|"Web Query"| Search["InternetSearch (DuckDuckGo / ddgs)"]
     Vision --> LLM
@@ -62,10 +62,10 @@ flowchart LR
    * The browser joins the LiveKit room and enables the microphone and webcam.
 2. **Agent Connection & Camera Signal ([app.py](app.py), [src/main.py](src/main.py), [src/tools/visual.py](src/tools/visual.py)):**
    * LiveKit dispatches `entrypoint(ctx)` from [src/main.py](src/main.py) into the room.
-   * `VisualProcessor.enable_camera()` sends a `"camera_enable"` data message on topic `"camera"`, and `AllyVisionAgent.on_enter()` greets the user in both English and Amharic.
+   * `VisualProcessor.enable_camera()` sends a `"camera_enable"` data message on topic `"camera"`, and `BlenVisionAgent.on_enter()` greets the user in both English and Amharic.
 3. **Bilingual Voice Pipeline ([src/bilingual.py](src/bilingual.py), [src/main.py](src/main.py)):**
    * **VAD + STT:** `silero.VAD` detects speech boundaries and `stt.StreamAdapter` passes each spoken segment to `GeminiBilingualSTT`, which transcribes Amharic (Ethiopic script) or English using `gemini-3.5-flash-lite`.
-   * **LLM & Tools:** `AllyVisionAgent` (powered by `google.LLM` / `gemini-3.5-flash-lite`) answers directly or calls `analyze_vision` (captures the latest LiveKit `RemoteVideoTrack` frame and sends it to Gemini) or `search_internet` (DuckDuckGo web + news search).
+   * **LLM & Tools:** `BlenVisionAgent` (powered by `google.LLM` / `gemini-3.5-flash-lite`) answers directly or calls `analyze_vision` (captures the latest LiveKit `RemoteVideoTrack` frame and sends it to Gemini) or `search_internet` (DuckDuckGo web + news search).
    * **TTS:** `EdgeBilingualTTS` checks whether the reply contains Ethiopic characters (`U+1200–U+137F`) and automatically speaks with `am-ET-MekdesNeural` for Amharic or `en-US-JennyNeural` for English.
 
 ---
@@ -99,7 +99,7 @@ flowchart LR
 | File | Role |
 | :--- | :--- |
 | [src/__init__.py](src/__init__.py) | Runs `load_dotenv()` at package import time so environment variables are loaded before any module initializes. |
-| [src/main.py](src/main.py) | Defines `UserData`, `_build_gemini_llm()`, `AllyVisionAgent` (with `analyze_vision` and `search_internet` function tools), and `entrypoint(ctx)` which wires Silero VAD, `GeminiBilingualSTT`, Gemini LLM, and `EdgeBilingualTTS`. |
+| [src/main.py](src/main.py) | Defines `UserData`, `_build_gemini_llm()`, `BlenVisionAgent` (with `analyze_vision` and `search_internet` function tools), and `entrypoint(ctx)` which wires Silero VAD, `GeminiBilingualSTT`, Gemini LLM, and `EdgeBilingualTTS`. |
 | [src/bilingual.py](src/bilingual.py) | Implements `GeminiBilingualSTT` (audio-to-text via Gemini `generateContent` for Amharic + English) and `EdgeBilingualTTS` (automatic voice switching between `am-ET-MekdesNeural` and `en-US-JennyNeural` via `edge-tts`). |
 | [src/config.py](src/config.py) | Configuration dictionary (`CONFIG`) for legacy/optional tools (Groq vision, Google Places API key, Tavus avatar flags). |
 | [src/utils.py](src/utils.py) | Helper functions (`get_current_date_time`, `get_credentials`) for Google OAuth2 (`credentials.json` / `token.json`) used by the optional Google Workspace tools. |
@@ -185,7 +185,7 @@ Then open **http://localhost:8000** in Chrome or Edge, click **Connect**, allow 
 * **Vision (English):** *"What is in front of me?"*, *"What am I holding?"*, *"Read the text on this paper."*
 * **Vision (Amharic):** *"ከፊቴ ምን ይታያል?"*, *"እጄ ላይ የያዝኩት ምንድን ነው?"*
 * **Web Search:** *"Search the internet for today's weather in Addis Ababa."*
-* **General Conversation:** Ask any question in Amharic or English and Ally will respond in the same language.
+* **General Conversation:** Ask any question in Amharic or English and Blen will respond in the same language.
 
 ---
 

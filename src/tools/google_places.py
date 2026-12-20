@@ -1,5 +1,5 @@
 """
-Google Places Tool for Ally Vision Assistant
+Google Places Tool for Blen Vision Assistant
 
 This tool integrates with Google Places API to find information about
 locations, restaurants, businesses, and other points of interest.

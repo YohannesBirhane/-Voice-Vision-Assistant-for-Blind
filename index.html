@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title> Voice &amp; Vision Assistant</title>
+  <title>Blen Voice &amp; Vision Assistant</title>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <style>
     :root {
@@ -175,8 +175,8 @@
 <body>
   <main>
     <header>
-      <h1>Voice &amp; Vision Assistant</h1>
-      <p class="subtitle">Speak naturally and share your camera so Ally can describe what is in front of you.</p>
+      <h1>Blen Voice &amp; Vision Assistant</h1>
+      <p class="subtitle">Speak naturally and share your camera so Blen can describe what is in front of you.</p>
     </header>
 
     <div class="status-box" role="status" aria-live="polite">
@@ -185,7 +185,7 @@
     </div>
 
     <div class="controls">
-      <button id="connectBtn" type="button" aria-label="Connect to Ally assistant">
+      <button id="connectBtn" type="button" aria-label="Connect to Blen assistant">
         Connect
       </button>
       <button id="micBtn" type="button" class="secondary" disabled aria-label="Toggle microphone">
@@ -350,7 +350,7 @@
         setStatus(
           hasAgent
             ? "Connected and ready. Speak anytime."
-            : "Connected to room. Waiting for Ally agent to join...",
+            : "Connected to room. Waiting for Blen agent to join...",
           "connected"
         );
       } catch (err) {
