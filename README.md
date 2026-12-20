@@ -8,6 +8,26 @@
 
 ---
 
+## Table of Contents
+
+- [Overview](#overview)
+- [How It Works (Runtime Architecture)](#how-it-works-runtime-architecture)
+- [Entry Points](#entry-points)
+- [Project Structure & File Responsibilities](#project-structure--file-responsibilities)
+  - [Root Files](#root-files)
+  - [Core Package (`src/`)](#core-package-src)
+  - [Tools Directory (`src/tools/`)](#tools-directory-srctools)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [1. Create Virtual Environment & Install Dependencies](#1-create-virtual-environment--install-dependencies)
+  - [2. Configure `.env`](#2-configure-env)
+  - [3. Download Runtime Assets (First Time Only)](#3-download-runtime-assets-first-time-only)
+  - [4. Run the Assistant & Local Web UI](#4-run-the-assistant--local-web-ui)
+- [Sample Voice Prompts](#sample-voice-prompts)
+- [Troubleshooting](#troubleshooting)
+
+---
+
 ## Overview
 
 **Ally** is a real-time, voice-first AI assistant designed for blind and visually impaired users. It connects a user's microphone and camera over LiveKit WebRTC to a Python AI agent that can:
