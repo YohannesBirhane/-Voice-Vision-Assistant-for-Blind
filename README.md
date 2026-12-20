@@ -1,472 +1,180 @@
 <div align="center">
 
-# ✨ Voice & Vision Assistant for Blind ✨
+# Voice & Vision Assistant for Blind 
 
-### An Advanced Voice & Vision Assistant for Blind and Visually Impaired Users
-
-*Bridging the visual gap through AI-powered assistance*
+### A Bilingual (Amharic & English) Real-Time Voice & Vision AI Assistant for Blind and Visually Impaired Users
 
 </div>
 
 ---
 
-## 📋 Overview
+## Overview
 
-Voice & Vision Assistant for Blind combines cutting-edge speech recognition, natural language processing, and computer vision to create an intuitive assistant specifically designed for blind and visually impaired users. This thoughtfully crafted solution helps users better understand their surroundings and interact with the world more confidently and independently.
+**Ally** is a real-time, voice-first AI assistant designed for blind and visually impaired users. It connects a user's microphone and camera over LiveKit WebRTC to a Python AI agent that can:
+
+* **Listen and speak bilingually** in **Amharic (`am-ET`)** and **English (`en-US`)**
+* **See through the camera** and describe surroundings, objects, text, or people concisely for blind users
+* **Search the web and news** in real time via DuckDuckGo
+* **Run with a lightweight local web UI** ([index.html](index.html) + [server.py](server.py)) or LiveKit's hosted Agents Playground / CLI console
 
 ---
 
-## 🏗️ System Architecture
-
-The system utilizes an elegant multi-component architecture to process user inputs and generate helpful responses:
+## How It Works (Runtime Architecture)
 
 ```mermaid
-graph TD
-    %% Main flow - simplified
-    User([User]) --> |"Voice Input"| Router["Function Router"]
-    Router --> QueryType{"Query Type"}
-    
-    %% Simplified branches
-    QueryType -->|"Visual"| VisualProcess["Visual Analysis"]
-    QueryType -->|"Search"| SearchProcess["Internet Search"]
-    QueryType -->|"Places"| PlacesProcess["Places Search"]
-    QueryType -->|"Calendar"| CalendarProcess["Calendar Management"]
-    QueryType -->|"Contact"| ContactProcess["Contact Management"]
-    QueryType -->|"Email"| EmailProcess["Email Management"]
-    QueryType -->|"General"| TextProcess["Direct Text Response"]
-    
-    %% Simplified visual path
-    VisualProcess --> ModelChoice{"Model Selection"}
-    ModelChoice -->|"GPT-4o"| GPTAnalysis["GPT Analysis Stream"]
-    ModelChoice -->|"LLAMA"| LLAMAAnalysis["LLAMA Analysis"]
-    
-    %% Places path
-    PlacesProcess --> GooglePlaces["Google Places API"]
-    GooglePlaces --> PlacesResults["Location Details"]
-    
-    %% Calendar path
-    CalendarProcess --> GoogleCalendar["Google Calendar API"]
-    GoogleCalendar --> CalendarResults["Event Management"]
-    
-    %% Contact path
-    ContactProcess --> GoogleContacts["Google Contacts API"]
-    GoogleContacts --> ContactResults["Contact Information"]
-    
-    %% Email path
-    EmailProcess --> Gmail["Gmail API"]
-    Gmail --> EmailResults["Email Management"]
-    
-    %% Output consolidation - simplified
-    GPTAnalysis --> Response["TTS Processing"]
-    LLAMAAnalysis --> Response
-    SearchProcess --> Response
-    PlacesResults --> Response
-    CalendarResults --> Response
-    ContactResults --> Response
-    EmailResults --> Response
-    TextProcess --> Response
-    Response --> Deliver["Voice Response to User"]
-    
-    %% Styling
-    classDef interface fill:#e6f7ff,stroke:#1890ff,stroke-width:2px
-    classDef process fill:#f6ffed,stroke:#52c41a,stroke-width:1px
-    classDef decision fill:#fff7e6,stroke:#fa8c16,stroke-width:1px
-    classDef output fill:#f9f0ff,stroke:#722ed1,stroke-width:1px
-    classDef api fill:#fff1f0,stroke:#f5222d,stroke-width:1px
-    
-    class User,Deliver interface
-    class Router,VisualProcess,GPTAnalysis,LLAMAAnalysis,SearchProcess,TextProcess,PlacesProcess,CalendarProcess,ContactProcess,EmailProcess process
-    class QueryType,ModelChoice decision
-    class Response,PlacesResults,CalendarResults,ContactResults,EmailResults output
-    class GooglePlaces,GoogleCalendar,GoogleContacts,Gmail api
+flowchart LR
+    User["User (Browser: index.html)"] <-->|"WebRTC Mic + Camera + Audio"| LK["LiveKit Room"]
+    User -->|"GET /api/token"| Server["server.py (aiohttp + JWT)"]
+    LK <-->|"Worker Audio/Video + Data"| Agent["app.py -> src/main.py"]
+    Agent -->|"Speech Audio"| VAD["Silero VAD + GeminiBilingualSTT"]
+    VAD -->|"Amharic / English Text"| LLM["AllyVisionAgent (Gemini)"]
+    LLM -->|"Camera Query"| Vision["VisualProcessor.capture_frame -> Gemini Vision"]
+    LLM -->|"Web Query"| Search["InternetSearch (DuckDuckGo / ddgs)"]
+    Vision --> LLM
+    Search --> LLM
+    LLM -->|"Reply Text"| TTS["EdgeBilingualTTS (am-ET / en-US)"]
+    TTS -->|"Spoken Audio"| LK
 ```
 
----
-
-## ✨ Key Features
-
-### 🔄 Dual Vision Model Approach
-* **People Detection First:** Llama-4-Scout-17B checks for presence of people
-* **Conditional Processing:** GPT-4o for scenes without people, Llama for scenes with people
-* **Privacy-Aware:** Thoughtful descriptions while respecting privacy
-
-### 🌊 Real-time Response Streaming
-* Progressive output for improved user experience
-* Natural conversational flow with minimal latency
-* Immediate feedback during interaction
-
-### 👁️ Blind/Low-Vision Optimizations
-* **Detailed Descriptions:** Prioritizes key elements for visually impaired users
-* **Voice-First Design:** Intuitive speech interface reduces barriers
-* **Concise Analysis:** Thorough yet efficient scene descriptions
-
-### 🎭 Virtual Avatar Integration
-* **Visual Representation:** Optional virtual avatar for video calls
-* **Enhanced Communication:** Helps blind users interact with sighted individuals
-* **Professional Presence:** Maintains visual engagement in meetings and calls
-
-### 🧩 Comprehensive Capabilities
-* **Voice Interaction:** Natural conversation using speech
-* **Visual Understanding:** Camera-based vision to describe surroundings
-* **Internet Search:** Real-time information lookup
-* **Location Search:** Find nearby businesses, restaurants, and points of interest
-* **Calendar Management:** Add and view calendar events
-* **Contact Management:** Find contact information from your Google Contacts
-* **Email Management:** Read emails and send messages
-* **Seamless Integration:** Coordinated operation between components
+1. **Browser UI & Token Minting ([index.html](index.html), [server.py](server.py)):**
+   * The user opens `http://localhost:8000` and clicks **Connect**.
+   * [index.html](index.html) calls `GET /api/token` on [server.py](server.py), which signs a short-lived LiveKit room JWT using `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` from `.env`.
+   * The browser joins the LiveKit room and enables the microphone and webcam.
+2. **Agent Connection & Camera Signal ([app.py](app.py), [src/main.py](src/main.py), [src/tools/visual.py](src/tools/visual.py)):**
+   * LiveKit dispatches `entrypoint(ctx)` from [src/main.py](src/main.py) into the room.
+   * `VisualProcessor.enable_camera()` sends a `"camera_enable"` data message on topic `"camera"`, and `AllyVisionAgent.on_enter()` greets the user in both English and Amharic.
+3. **Bilingual Voice Pipeline ([src/bilingual.py](src/bilingual.py), [src/main.py](src/main.py)):**
+   * **VAD + STT:** `silero.VAD` detects speech boundaries and `stt.StreamAdapter` passes each spoken segment to `GeminiBilingualSTT`, which transcribes Amharic (Ethiopic script) or English using `gemini-3.5-flash-lite`.
+   * **LLM & Tools:** `AllyVisionAgent` (powered by `google.LLM` / `gemini-3.5-flash-lite`) answers directly or calls `analyze_vision` (captures the latest LiveKit `RemoteVideoTrack` frame and sends it to Gemini) or `search_internet` (DuckDuckGo web + news search).
+   * **TTS:** `EdgeBilingualTTS` checks whether the reply contains Ethiopic characters (`U+1200–U+137F`) and automatically speaks with `am-ET-MekdesNeural` for Amharic or `en-US-JennyNeural` for English.
 
 ---
 
-## 🔧 Technical Implementation
+## Entry Points
 
-### Model Selection
-
-We carefully selected `meta-llama/llama-4-scout-17b-16e-instruct` as our primary people detection model based on:
-
-| Criteria | Performance |
-|:---------|:------------|
-| Response Time | TTFT < 150ms (well below 500ms requirement) |
-| Batch Processing | Handles 10+ consecutive image queries without degradation |
-| Streaming | Provides token-by-token streaming for responsive UX |
-| People Recognition | Reliably identifies presence of people in images |
-| Image Limits | 4MB (base64), 20MB (URL), multiple images supported |
-| Success Rate | >95% in testing |
-
-### Groq API Integration
-
-The Groq API powers our Llama model implementation when people are detected in scenes:
-
-* **⚡ Fast Processing:** Sub-500ms TTFT meets accessibility requirements
-* **🧠 Advanced Models:** Leverages state-of-the-art Llama 4 Scout capabilities
-* **🔌 Simple Integration:** Clean API with official Python client library
+| Entry Point | Command | Purpose |
+| :--- | :--- | :--- |
+| **AI Agent Worker** | `python app.py dev` *(or `start` / `console`)* | Main LiveKit agent entrypoint. Loads `.env` via `src/__init__.py` and runs `entrypoint` from `src/main.py`. |
+| **Local Web UI & Token Server** | `python server.py` | Serves `index.html` at `http://localhost:8000` and exposes `GET /api/token` for browser room tokens. |
 
 ---
 
-## 🗂️ Project Structure
+## Project Structure & File Responsibilities
 
-```
-Ally/
-├── app.py                  # Main entry point
-├── requirements.txt        # Dependencies
-├── .env                    # Environment variables
-├── images/                 # Images and diagrams
-└── src/
-    ├── main.py             # Entry point and agent implementation
-    ├── config.py           # Configuration handling
-    ├── utils.py            # Utility functions for Google API integration
-    └── tools/
-        ├── visual.py       # Visual processing (camera, frames, image analysis)
-        ├── groq_handler.py # Groq API integration for enhanced image analysis
-        ├── internet_search.py # Web search functionality
-        ├── google_places.py # Places search using Google Places API
-        ├── calendar.py     # Calendar integration for managing events
-        └── communication.py # Contact and email management
-```
+### Root Files
+
+| File | Role |
+| :--- | :--- |
+| [app.py](app.py) | Main CLI entry point for the LiveKit agent (`dev`, `start`, `console`, `download-files`). Imports `src` first to load `.env`, configures logging, and runs `cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint))`. |
+| [server.py](server.py) | Lightweight `aiohttp` web server (`http://localhost:8000`) serving `index.html` and generating LiveKit room tokens at `/api/token` via `livekit.api.AccessToken`. |
+| [index.html](index.html) | Single-file accessible browser UI using `livekit-client` CDN. Provides high-contrast **Connect**, **Mic (`M`)**, and **Camera (`C`)** controls, `aria-live` status announcements, live camera preview, remote agent audio playback, and `"camera_enable"` data-channel handling. |
+| [requirements.txt](requirements.txt) | Python dependencies (`livekit-agents`, `livekit-plugins-google`, `livekit-plugins-silero`, `edge-tts`, `duckduckgo-search`, `opencv-python`, `python-dotenv`, etc.). |
+| [.env.example](.env.example) | Template showing required and optional environment variables. |
+| [.env](.env) | Local environment variables and API keys (ignored by git). |
+| [.gitignore](.gitignore) | Git ignore rules for `venv/`, `.env`, OAuth tokens (`credentials.json`, `token.json`), logs, and caches. |
+| [README.md](README.md) | Project documentation. |
+
+### Core Package (`src/`)
+
+| File | Role |
+| :--- | :--- |
+| [src/__init__.py](src/__init__.py) | Runs `load_dotenv()` at package import time so environment variables are loaded before any module initializes. |
+| [src/main.py](src/main.py) | Defines `UserData`, `_build_gemini_llm()`, `AllyVisionAgent` (with `analyze_vision` and `search_internet` function tools), and `entrypoint(ctx)` which wires Silero VAD, `GeminiBilingualSTT`, Gemini LLM, and `EdgeBilingualTTS`. |
+| [src/bilingual.py](src/bilingual.py) | Implements `GeminiBilingualSTT` (audio-to-text via Gemini `generateContent` for Amharic + English) and `EdgeBilingualTTS` (automatic voice switching between `am-ET-MekdesNeural` and `en-US-JennyNeural` via `edge-tts`). |
+| [src/config.py](src/config.py) | Configuration dictionary (`CONFIG`) for legacy/optional tools (Groq vision, Google Places API key, Tavus avatar flags). |
+| [src/utils.py](src/utils.py) | Helper functions (`get_current_date_time`, `get_credentials`) for Google OAuth2 (`credentials.json` / `token.json`) used by the optional Google Workspace tools. |
+
+### Tools Directory (`src/tools/`)
+
+| File | Status | Role |
+| :--- | :--- | :--- |
+| [src/tools/visual.py](src/tools/visual.py) | **Active** | `VisualProcessor` sends the `"camera_enable"` signal, subscribes to the remote participant's `RemoteVideoTrack`, and captures frames for `analyze_vision`. |
+| [src/tools/internet_search.py](src/tools/internet_search.py) | **Active** | `InternetSearch` wraps DuckDuckGo general, structured, and news search (`DuckDuckGoSearchRun` / `DuckDuckGoSearchResults`, requires `ddgs`). |
+| [src/tools/groq_handler.py](src/tools/groq_handler.py) | Optional / Inactive | `GroqHandler` converts `VideoFrame` buffers to optimized JPEG base64 and classifies scenes for people/faces using Groq Llama-4-Scout. Not wired in the simplified `src/main.py`. |
+| [src/tools/google_places.py](src/tools/google_places.py) | Optional / Inactive | `PlacesSearch` wraps `GooglePlacesTool` for nearby place searches. Not wired in `src/main.py` (with `langchain-community>=0.4`, import `GooglePlacesTool` from `langchain_google_community.places_api`). |
+| [src/tools/calendar.py](src/tools/calendar.py) | Optional / Inactive | `CalendarTool` adds and reads Google Calendar events using `src/utils.py` OAuth credentials. Not wired in `src/main.py`. |
+| [src/tools/communication.py](src/tools/communication.py) | Optional / Inactive | `CommunicationTool` searches Google Contacts (People API), reads Gmail messages (Gmail API), and sends emails via Gmail SMTP. Not wired in `src/main.py`. |
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
-* **Python 3.9+** - Core programming language
-* **LiveKit API** - For real-time communication
-* **OpenAI API** - For GPT-4o capabilities
-* **Deepgram API** - For speech-to-text functionality
-* **ElevenLabs API** - For text-to-speech synthesis
-* **Groq API** - For fallback vision processing
-* **Google APIs** - For Places, Calendar, Contacts, and Gmail functionality
+* **Python 3.10+** (tested with Python 3.13)
+* **LiveKit Cloud** project (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`)
+* **Google Gemini API key** (`GEMINI_API_KEY` or `GOOGLE_API_KEY`) from [Google AI Studio](https://aistudio.google.com/apikey)
 
-### Installation
+### 1. Create Virtual Environment & Install Dependencies
 
-<details>
-<summary><b>1. Clone the repository</b></summary>
-
-```bash
-git clone https://github.com/codingaslu/Ally-Clone-Assignment.git
-cd Ally-Clone-Assignment
-```
-</details>
-
-<details>
-<summary><b>2. Set up environment</b></summary>
-
-```bash
+```powershell
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+.\venv\Scripts\Activate.ps1
 pip install -U pip
 pip install -r requirements.txt
+pip install -U ddgs
 ```
-</details>
 
-<details>
-<summary><b>3. Configure environment variables</b></summary>
-   
-Create a `.env` file with the following:
+*(On Linux/macOS: `source venv/bin/activate`.)*
+
+### 2. Configure `.env`
+
+Copy `.env.example` to `.env` and fill in your credentials:
+
+```env
+LIVEKIT_URL=wss://your-project.livekit.cloud
+LIVEKIT_API_KEY=your_livekit_api_key
+LIVEKIT_API_SECRET=your_livekit_api_secret
+
+GEMINI_API_KEY=your_gemini_api_key
+# Optional overrides:
+# GEMINI_MODEL=gemini-3.5-flash-lite
+# AMHARIC_TTS_VOICE=am-ET-MekdesNeural
+# ENGLISH_TTS_VOICE=en-US-JennyNeural
+# UI_PORT=8000
 ```
-LIVEKIT_URL=your_livekit_url
-LIVEKIT_API_KEY=your_livekit_key
-LIVEKIT_API_SECRET=your_livekit_secret
-DEEPGRAM_API_KEY=your_deepgram_key
-OPENAI_API_KEY=your_openai_key
-ELEVEN_API_KEY=your_elevenlabs_key
 
-# Vision configuration
-VISION_PROVIDER=groq
-.
-# Groq API configuration
-GROQ_API_KEY=your_groq_api_key  # Get your API key from https://console.groq.com/keys
-GROQ_MODEL_ID=meta-llama/llama-4-scout-17b-16e-instruct
-   
-# Google Places API configuration
-GPLACES_API_KEY=your_google_places_api_key  # Get your API key from Google Cloud Console https://console.cloud.google.com/google/maps-apis/credentials
-GMAIL_MAIL=your_gmail_address
-GMAIL_APP_PASSWORD=your_gmail_app_password
+### 3. Download Runtime Assets (First Time Only)
 
-# Tavus virtual avatar configuration (optional)
-ENABLE_AVATAR=false
-TAVUS_API_KEY=your_tavus_api_key
-TAVUS_REPLICA_ID=your_replica_id
-TAVUS_PERSONA_ID=your_persona_id
-TAVUS_AVATAR_NAME=ally-vision-avatar
+```powershell
+.\venv\Scripts\python.exe app.py download-files
 ```
-</details>
 
-<details>
-<summary><b>4. Set up Google API credentials</b></summary>
+### 4. Run the Assistant & Local Web UI
 
-1. Create a new project in the [Google Cloud Console](https://console.cloud.google.com/)
-2. Enable the required APIs:
-   - Google Places API Web Service
-   - Google Calendar API
-   - People API (Contacts)
-   - Gmail API
-3. Create OAuth 2.0 credentials:
-   - Go to "Credentials" and click "Create Credentials" > "OAuth client ID"
-   - Select "Desktop app" as the application type
-   - Give it a name and click "Create"
-   - Download the JSON file
-4. **Important**: Rename the downloaded file to `credentials.json` and place it in the project root directory
-5. Create API key for Places API:
-   - Go to "Credentials" and click "Create Credentials" > "API Key"
-   - Restrict the key to only the Google Places API
-   - Copy this key to your `.env` file as `GPLACES_API_KEY`
-6. When you first run the application and try to use calendar or email features, it will:
-   - Open a browser window for authentication
-   - Ask you to sign in to your Google account
-   - Request permission to access your calendar, contacts, and email
-   - After granting permission, it will create a `token.json` file for future use
-</details>
+Open **two terminals** in the project root:
 
-<details>
-<summary><b>5. Special Setup Instructions for Blind Users</b></summary>
+* **Terminal 1 — Start the LiveKit AI Agent:**
+  ```powershell
+  .\venv\Scripts\python.exe app.py dev
+  ```
 
-### Important: One-Time Authentication Process
+* **Terminal 2 — Start the Web UI Server:**
+  ```powershell
+  .\venv\Scripts\python.exe server.py
+  ```
 
-For blind users, the Google OAuth authentication process requires sighted assistance **only once** during initial setup:
+Then open **http://localhost:8000** in Chrome or Edge, click **Connect**, allow **Microphone** and **Camera** permissions, and start speaking.
 
-1. **Initial Setup (One-Time with Assistance)**:
-   - After installing the application, the first time you use any Google service (calendar, contacts, email), 
-     the system will need authentication
-   - A browser window will open with Google's authentication page
-   - **This step requires sighted assistance** to complete the login and permission granting
-   - The assistant should:
-     - Help navigate to the URL provided in the console
-     - Log in to the blind user's Google account
-     - Grant the requested permissions
-     - Confirm when the "Authentication successful" message appears
-
-2. **After Initial Setup (No Assistance Needed)**:
-   - The system creates a `token.json` file that stores authentication securely
-   - This token remains valid indefinitely with regular use
-   - No further visual authentication is typically needed
-   - Re-authentication is only required if access is explicitly revoked or unused for months
-
-3. **Long-Term Solution (Optional)**:
-   - For completely independent use, a developer can modify the application to use Service Account authentication
-   - This alternative method doesn't require browser authentication but needs more technical setup
-   - Contact the support email below if you need help implementing this solution
-</details>
-
-<details>
-<summary><b>6. Virtual Avatar Setup (Optional)</b></summary>
-
-### Tavus Virtual Avatar Integration
-
-1. **Prerequisites**:
-   - Sign up for a [Tavus](https://tavus.com) account
-   - Create a replica (virtual avatar)
-   - Generate an API key
-
-2. **Installation**:
-   - The required dependencies are included in the requirements.txt file
-   - Make sure you have `livekit-agents[tavus]` and `livekit-plugins-tavus` installed
-
-3. **Configuration**:
-   Add the following to your `.env` file:
-   ```
-   # Tavus virtual avatar configuration
-   ENABLE_AVATAR=true
-   TAVUS_API_KEY=your_tavus_api_key
-   TAVUS_REPLICA_ID=your_replica_id
-   TAVUS_PERSONA_ID=your_persona_id
-   TAVUS_AVATAR_NAME=ally-vision-avatar
-   ```
-
-4. **Persona Setup**:
-   You need to create a Tavus persona with specific settings using the Tavus API:
-   ```bash
-   curl --request POST \
-     --url https://tavusapi.com/v2/personas \
-     -H "Content-Type: application/json" \
-     -H "x-api-key: <your-tavus-api-key>" \
-     -d '{
-       "layers": {
-           "transport": {
-               "transport_type": "livekit"
-           }
-       },
-       "persona_name": "Ally Assistant Avatar",
-       "pipeline_mode": "echo"
-   }'
-   ```
-   - Save the `id` from the response as your `TAVUS_PERSONA_ID`
-   - Use your replica ID as `TAVUS_REPLICA_ID`
-
-5. **When to Use**:
-   - Professional meetings where visual presence helps
-   - Family video calls with sighted relatives
-   - Educational or work environments
-   - Any situation where blind users benefit from having a visual representation
-
-The avatar will automatically handle the audio output when enabled, creating a seamless experience for both the blind user and sighted participants in the conversation.
-</details>
-
-### Running the Application
-
-| Step | Command | Description |
-|:-----|:--------|:------------|
-| 1 | `python app.py download-files` | Download dependencies |
-| 2a | `python app.py start` | Start in standard mode |
-| 2b | `python app.py dev` | Start in development mode |
-| 3 | Connect via [LiveKit playground](https://agents-playground.livekit.io/) | Begin interaction |
+*(Alternative modes: run `.\venv\Scripts\python.exe app.py console` for terminal voice-only testing, or connect via the [LiveKit Agents Playground](https://agents-playground.livekit.io/).)*
 
 ---
 
-## 🛠️ Implementation Details
+## Sample Voice Prompts
 
-### Core Components
-
-#### 🎙️ Voice Pipeline
-* **STT:** Deepgram for real-time speech-to-text conversion
-* **TTS:** ElevenLabs for natural-sounding text-to-speech
-
-#### 🧠 Language Processing
-* **Primary LLM:** OpenAI GPT-4o for conversational intelligence
-* **Function Routing:** Dynamic selection of appropriate capabilities
-
-#### 👁️ Vision Processing
-* **People Detection:** Llama-4-Scout-17B to determine presence of people
-* **Scene Analysis:** GPT-4o for scenes without people, Llama for scenes with people
-
-#### 🌎 Location Services
-* **Places Search:** Google Places API for finding businesses and points of interest
-* **Relevant Results:** Provides address, ratings, opening hours, and other details
-* **Accessibility Focus:** Tailored information relevant for blind and visually impaired users
+* **Vision (English):** *"What is in front of me?"*, *"What am I holding?"*, *"Read the text on this paper."*
+* **Vision (Amharic):** *"ከፊቴ ምን ይታያል?"*, *"እጄ ላይ የያዝኩት ምንድን ነው?"*
+* **Web Search:** *"Search the internet for today's weather in Addis Ababa."*
+* **General Conversation:** Ask any question in Amharic or English and Ally will respond in the same language.
 
 ---
 
-## 🧩 Challenges and Solutions
-
-### Privacy-Preserving Vision
-
-**Challenge:** GPT-4o sometimes refuses to describe people in images due to privacy guardrails.
-
-**Solution:**
-1. Llama model first checks for presence of people in images
-2. Route to appropriate model based on content (GPT-4o for no people, Llama for people)
-3. Response normalization for consistent user experience
-
-### Performance Optimization
-
-**Approaches:**
-* ⚡ Efficient API client configuration
-* 🖼️ Image preprocessing and optimization
-* ⏱️ Parallel processing where appropriate
-* 🌊 Response streaming for immediate feedback
-
----
-
-## 📊 Performance and Limitations
-
-| Aspect | Details |
-|:-------|:--------|
-| Connectivity | Requires stable internet connection |
-| API Rate Limits | Subject to provider limitations |
-| Image Size | Max 4MB (base64), 20MB (URL) |
-| Context Window | 128K tokens in preview |
-
----
-
-## 🔮 Future Roadmap
-
-| Planned Feature | Description |
-|:----------------|:------------|
-| 🖼️ Advanced preprocessing | Enhanced image optimization pipeline |
-| 🗺️ Location integration | Google Maps integration for location context |
-| 🌤️ Environmental data | Weather, distance, and temporal information |
-| 📱 Code recognition | QR and barcode detection and processing |
-| ⚡ Performance upgrades | Response caching for improved speed |
-| 🎞️ Sequential analysis | Multi-image sequence processing |
-| 🎙️ Voice personalization | Customizable voice profile selection |
-
----
-
-## 📄 License
-
-This project is proprietary and confidential. All rights reserved.
-
----
-
-## 👏 Acknowledgments
-
-* **LiveKit** - WebRTC infrastructure
-* **OpenAI** - GPT-4o capabilities  
-* **Groq** - Llama model API access
-* **Deepgram** - Speech recognition technology
-* **ElevenLabs** - Voice synthesis technology
-
----
-
-<div align="center">
-
-## 📞 Support
-
-For issues or questions, please contact:
-
-**Email:** muhammedaslam179@gmail.com  
-**GitHub:** [Open an Issue](https://github.com/codingaslu/Envision-AI/issues)
-
-</div>
-
-## 🔧 Troubleshooting
-
-### Google API Authentication Issues
+## Troubleshooting
 
 | Issue | Solution |
-|:------|:---------|
-| "credentials.json file not found" | Ensure you've renamed the downloaded OAuth credentials file to `credentials.json` and placed it in the project root directory |
-| "Token has been expired or revoked" | The application handles token refreshing automatically. Once authenticated, you typically won't need to log in again unless you explicitly revoke access in your Google account or don't use the application for an extended period (months). If re-authentication is ever needed, sighted assistance would be required only for that one-time process. |
-| Authentication window doesn't open | Run the application from a terminal with GUI access. If using SSH, ensure X11 forwarding is enabled |
-| Calendar events not showing | Check that you've enabled the Calendar API in Google Cloud Console and granted the necessary permissions |
-| Contacts not found | Verify that you've enabled the People API and that contacts exist in your Google Contacts |
-| Email sending fails | Make sure you've enabled "Less secure app access" in your Google account or generated an App Password if using 2FA |
-
-### General Issues
-
-| Issue | Solution |
-|:------|:---------|
-| Missing dependencies | Run `pip install -r requirements.txt` to install all required packages |
-| API keys not working | Double-check your `.env` file for correct API keys and ensure all services are properly configured |
-| Camera not enabling | Ensure your device has a camera and the necessary permissions are granted |
-| Voice not working | Check your microphone settings and verify Deepgram API key is valid |
+| :--- | :--- |
+| `ModuleNotFoundError: No module named 'dotenv'` | Run with the virtual environment Python (`.\venv\Scripts\python.exe ...` or activate `venv` first). |
+| `Connection failed: ... invalid token` (`401`) | Verify `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in `.env` belong to the same LiveKit Cloud project, then restart both `app.py dev` and `server.py`. |
+| `Connection failed: Failed to fetch` in browser | Ensure `server.py` is running and open `http://localhost:8000` (not `file:///...`). |
+| `Could not import ddgs python package` | Run `pip install -U ddgs` inside `venv`. |
+| Camera preview or capture fails | Allow browser camera permissions and check that no other app is locking the webcam. |

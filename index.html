@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title> Voice &amp; Vision Assistant</title>
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17;
+      --panel: #141b29;
+      --border: #2b3852;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    main {
+      width: 100%;
+      max-width: 720px;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: grid;
+      gap: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.75rem;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .status-box {
+      padding: 16px;
+      border-radius: 12px;
+      background: #0f1623;
+      border: 2px solid var(--border);
+      font-size: 1.125rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .dot.connected { background: var(--ok); }
+    .dot.connecting { background: var(--warn); }
+    .dot.error { background: var(--danger); }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+
+    button {
+      appearance: none;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 18px 20px;
+      font-size: 1.125rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #0b0f17;
+      background: var(--accent);
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #7dd3fc;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:focus-visible {
+      outline: 4px solid #fde047;
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: #1e293b;
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #334155;
+    }
+
+    button.danger {
+      background: var(--danger);
+      color: var(--text);
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: #dc2626;
+    }
+
+    .preview-wrap {
+      position: relative;
+      background: #05080f;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .preview-placeholder {
+      color: var(--muted);
+      font-size: 1rem;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Voice &amp; Vision Assistant</h1>
+      <p class="subtitle">Speak naturally and share your camera so Ally can describe what is in front of you.</p>
+    </header>
+
+    <div class="status-box" role="status" aria-live="polite">
+      <span id="statusDot" class="dot" aria-hidden="true"></span>
+      <span id="statusText">Disconnected. Press Connect to start.</span>
+    </div>
+
+    <div class="controls">
+      <button id="connectBtn" type="button" aria-label="Connect to Ally assistant">
+        Connect
+      </button>
+      <button id="micBtn" type="button" class="secondary" disabled aria-label="Toggle microphone">
+        Mic: Off
+      </button>
+      <button id="camBtn" type="button" class="secondary" disabled aria-label="Toggle camera">
+        Camera: Off
+      </button>
+    </div>
+
+    <div class="preview-wrap">
+      <video id="localVideo" autoplay playsinline muted></video>
+      <div id="videoPlaceholder" class="preview-placeholder">
+        Camera preview will appear here once connected.
+      </div>
+    </div>
+
+    <p class="hint">
+      Make sure <code>python app.py dev</code> is also running in a terminal. Press <strong>M</strong> to mute/unmute mic or <strong>C</strong> to toggle camera while connected.
+    </p>
+
+    <div id="audioContainer" hidden></div>
+  </main>
+
+  <script>
+    const { Room, RoomEvent, Track } = window.LivekitClient;
+
+    const connectBtn = document.getElementById("connectBtn");
+    const micBtn = document.getElementById("micBtn");
+    const camBtn = document.getElementById("camBtn");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const localVideo = document.getElementById("localVideo");
+    const videoPlaceholder = document.getElementById("videoPlaceholder");
+    const audioContainer = document.getElementById("audioContainer");
+
+    let room = null;
+    let micEnabled = false;
+    let camEnabled = false;
+
+    function setStatus(message, state = "") {
+      statusText.textContent = message;
+      statusDot.className = "dot" + (state ? " " + state : "");
+    }
+
+    function updateMediaButtons() {
+      micBtn.textContent = micEnabled ? "Mic: On" : "Mic: Off";
+      micBtn.setAttribute("aria-pressed", String(micEnabled));
+      camBtn.textContent = camEnabled ? "Camera: On" : "Camera: Off";
+      camBtn.setAttribute("aria-pressed", String(camEnabled));
+    }
+
+    function attachLocalVideo(track) {
+      track.attach(localVideo);
+      localVideo.style.display = "block";
+      videoPlaceholder.style.display = "none";
+    }
+
+    function clearLocalVideo() {
+      localVideo.srcObject = null;
+      localVideo.style.display = "none";
+      videoPlaceholder.style.display = "block";
+    }
+
+    async function connectToRoom() {
+      if (room) {
+        await disconnectFromRoom();
+        return;
+      }
+
+      if (!window.LivekitClient) {
+        setStatus("LiveKit browser SDK failed to load. Check your internet connection.", "error");
+        return;
+      }
+
+      connectBtn.disabled = true;
+      setStatus("Connecting to LiveKit...", "connecting");
+
+      try {
+        const res = await fetch("/api/token");
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to fetch room token");
+        }
+
+        room = new Room({ adaptiveStream: true, dynacast: true });
+
+        room.on(RoomEvent.TrackSubscribed, (track) => {
+          if (track.kind === Track.Kind.Audio) {
+            const audioEl = track.attach();
+            audioEl.autoplay = true;
+            audioContainer.appendChild(audioEl);
+          }
+        });
+
+        room.on(RoomEvent.TrackUnsubscribed, (track) => {
+          track.detach().forEach((el) => el.remove());
+        });
+
+        room.on(RoomEvent.LocalTrackPublished, (publication) => {
+          if (publication.kind === Track.Kind.Video && publication.track) {
+            attachLocalVideo(publication.track);
+          }
+        });
+
+        room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+          if (publication.kind === Track.Kind.Video) {
+            clearLocalVideo();
+          }
+        });
+
+        // Respond when VisualProcessor sends "camera_enable" on topic "camera".
+        room.on(RoomEvent.DataReceived, async (payload, _participant, _kind, topic) => {
+          if (topic === "camera") {
+            const msg = new TextDecoder().decode(payload);
+            if (msg === "camera_enable" && !camEnabled) {
+              try {
+                await room.localParticipant.setCameraEnabled(true);
+                camEnabled = true;
+                updateMediaButtons();
+              } catch (err) {
+                console.warn("Could not auto-enable camera:", err);
+              }
+            }
+          }
+        });
+
+        room.on(RoomEvent.ParticipantConnected, (participant) => {
+          setStatus(`Connected. ${participant.identity} joined — ready to talk.`, "connected");
+        });
+
+        room.on(RoomEvent.Disconnected, () => {
+          cleanupSession("Disconnected.");
+        });
+
+        await room.connect(data.url, data.token);
+
+        try {
+          await room.localParticipant.setMicrophoneEnabled(true);
+          micEnabled = true;
+        } catch (err) {
+          console.warn("Microphone permission/init error:", err);
+          micEnabled = false;
+        }
+
+        try {
+          await room.localParticipant.setCameraEnabled(true);
+          camEnabled = true;
+        } catch (err) {
+          console.warn("Camera permission/init error:", err);
+          camEnabled = false;
+        }
+
+        connectBtn.textContent = "Disconnect";
+        connectBtn.classList.add("danger");
+        connectBtn.disabled = false;
+        micBtn.disabled = false;
+        camBtn.disabled = false;
+        updateMediaButtons();
+
+        const hasAgent = room.remoteParticipants.size > 0;
+        setStatus(
+          hasAgent
+            ? "Connected and ready. Speak anytime."
+            : "Connected to room. Waiting for Ally agent to join...",
+          "connected"
+        );
+      } catch (err) {
+        console.error(err);
+        cleanupSession(`Connection failed: ${err.message}`, "error");
+      }
+    }
+
+    function cleanupSession(message, state = "") {
+      audioContainer.innerHTML = "";
+      clearLocalVideo();
+      room = null;
+      micEnabled = false;
+      camEnabled = false;
+      connectBtn.textContent = "Connect";
+      connectBtn.classList.remove("danger");
+      connectBtn.disabled = false;
+      micBtn.disabled = true;
+      camBtn.disabled = true;
+      updateMediaButtons();
+      setStatus(message, state);
+    }
+
+    async function disconnectFromRoom() {
+      if (!room) return;
+      const activeRoom = room;
+      await activeRoom.disconnect();
+      cleanupSession("Disconnected.");
+    }
+
+    async function toggleMic() {
+      if (!room) return;
+      micEnabled = !micEnabled;
+      await room.localParticipant.setMicrophoneEnabled(micEnabled);
+      updateMediaButtons();
+      setStatus(micEnabled ? "Microphone unmuted." : "Microphone muted.", "connected");
+    }
+
+    async function toggleCam() {
+      if (!room) return;
+      camEnabled = !camEnabled;
+      await room.localParticipant.setCameraEnabled(camEnabled);
+      if (!camEnabled) clearLocalVideo();
+      updateMediaButtons();
+      setStatus(camEnabled ? "Camera turned on." : "Camera turned off.", "connected");
+    }
+
+    connectBtn.addEventListener("click", connectToRoom);
+    micBtn.addEventListener("click", toggleMic);
+    camBtn.addEventListener("click", toggleCam);
+
+    document.addEventListener("keydown", (event) => {
+      if (!room || event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA") return;
+      const key = event.key.toLowerCase();
+      if (key === "m") toggleMic();
+      if (key === "c") toggleCam();
+    });
+  </script>
+</body>
+</html>

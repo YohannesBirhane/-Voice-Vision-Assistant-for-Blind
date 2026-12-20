@@ -4,11 +4,12 @@ python-dotenv>=1.0.0
 librosa>=0.10.0
 numpy>=1.20.0
 silero   
-livekit-agents[deepgram,elevenlabs]>=1.0.0
+livekit-agents[deepgram,tavus]>=1.0.0
 livekit-plugins-deepgram>=1.0.0
 livekit-plugins-openai>=1.0.0
+livekit-plugins-google>=1.0.0
+edge-tts>=7.0.0
 livekit-plugins-silero>=1.0.0
-livekit-plugins-elevenlabs>=1.0.0   
 livekit-plugins-tavus>=1.0.0
 livekit>=1.0.0
 livekit-api>=1.0.0
