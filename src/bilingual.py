@@ -1,4 +1,4 @@
-"""Bilingual (Amharic + English) STT and TTS components for Blen Vision Assistant."""
+"""Bilingual (Amharic + English) STT and TTS components for John Vision Assistant."""
 
 from __future__ import annotations
 

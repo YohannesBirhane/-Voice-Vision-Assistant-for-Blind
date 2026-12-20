@@ -1,5 +1,5 @@
 """
-Utility functions for Blen Vision Assistant
+Utility functions for John Vision Assistant
 
 This module provides common utility functions used across tools,
 especially for authentication and date/time operations.

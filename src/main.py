@@ -14,10 +14,10 @@ from .bilingual import EdgeBilingualTTS, GeminiBilingualSTT
 from .tools.visual import VisualProcessor
 from .tools.internet_search import InternetSearch
 
-logger = logging.getLogger("blen-vision-agent")
+logger = logging.getLogger("john-vision-agent")
 
 VISION_SYSTEM_PROMPT = (
-    "You are Blen (ብሌን), a bilingual (Amharic and English) vision assistant for blind users. "
+    "You are John, a bilingual (Amharic and English) vision assistant for blind users. "
     "Answer in the exact language of the user's question: use Amharic (Ethiopic script) if asked "
     "in Amharic, or English if asked in English. "
     "Provide extremely concise and clear descriptions. Focus only on the most important elements "
@@ -47,13 +47,13 @@ def _build_gemini_llm() -> google.LLM:
     return google.LLM(model=model)
 
 
-class BlenVisionAgent(Agent):
+class JohnVisionAgent(Agent):
     """Simplified bilingual (Amharic + English) voice and vision assistant."""
 
     def __init__(self) -> None:
         super().__init__(
             instructions="""
-            You are Blen (ብሌን), a bilingual (Amharic and English) voice and vision assistant for blind and visually impaired users.
+            You are John, a bilingual (Amharic and English) voice and vision assistant for blind and visually impaired users.
 
             LANGUAGE:
             - Always reply in the same language the user used: if the user speaks Amharic, reply in natural Amharic (Ethiopic script); if the user speaks English, reply in English.
@@ -73,7 +73,7 @@ class BlenVisionAgent(Agent):
 
     async def on_enter(self) -> None:
         """Greet the user in both English and Amharic once the agent joins."""
-        logger.info("Entering BlenVisionAgent")
+        logger.info("Entering JohnVisionAgent")
         await self.session.say("Hi there! How can I help?")
         await self.session.say("ሰላም! እንዴት ልረዳዎት እችላለሁ?")
 
@@ -165,7 +165,7 @@ async def entrypoint(ctx: JobContext) -> None:
         )
 
         await agent_session.start(
-            agent=BlenVisionAgent(),
+            agent=JohnVisionAgent(),
             room=ctx.room,
             room_input_options=RoomInputOptions(),
             room_output_options=RoomOutputOptions(audio_enabled=True),

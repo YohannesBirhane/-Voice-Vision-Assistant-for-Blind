@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-Blen Vision Assistant - Entry Point
+John Vision Assistant - Entry Point
 A voice and vision assistant for blind and visually impaired users.
 """
 
@@ -19,10 +19,10 @@ from livekit.agents import WorkerOptions, cli
 from src.main import entrypoint
 
 # Main application logger
-logger = logging.getLogger("blen-vision-app")
+logger = logging.getLogger("john-vision-app")
 
 if __name__ == "__main__":
-    logger.info("Starting Blen Vision Assistant")
+    logger.info("Starting John Vision Assistant")
     
     # Run the application using the entrypoint from main.py
     cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint)) 

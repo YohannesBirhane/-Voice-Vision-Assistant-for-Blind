@@ -1,5 +1,5 @@
 """
-Calendar integration tool for Blen Vision Assistant
+Calendar integration tool for John Vision Assistant
 
 This tool integrates with Google Calendar API to manage calendar events,
 allowing users to create events and view upcoming appointments.

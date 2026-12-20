@@ -1,5 +1,5 @@
 """
-Blen Vision Assistant package.
+John Vision Assistant package.
 
 Initializes environment variables from .env file at import time.
 """
